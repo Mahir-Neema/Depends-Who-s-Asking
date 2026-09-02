@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/securerag
+    username: securerag
+    password: securerag
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 20MB
+
+securerag:
+  chunk-size: 800
+  chunk-overlap: 100
+  top-k: 10
+  upload-dir: ./data/uploads
+
+openai:
+  api-key: ${OPENAI_API_KEY:}
+  embedding-model: text-embedding-3-small
+  chat-model: gpt-4o-mini
+  base-url: https://api.openai.com/v1
