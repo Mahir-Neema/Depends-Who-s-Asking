@@ -1,0 +1,9 @@
+Engineering Roadmap — Q4 2026
+
+Priorities for the quarter:
+1. Migrate the billing service to the new event bus.
+2. Launch the mobile app beta to 500 external testers.
+3. Reduce p95 API latency below 300ms.
+4. Complete the PostgreSQL 17 upgrade across all clusters.
+5. Ship the self-serve onboarding flow.
+Headcount: two backend and one mobile engineer joining in November.
