@@ -24,7 +24,7 @@ embeddings, reseed** (stop the backend, `docker compose down -v`,
 `docker compose up -d`, start again) so stored vectors match the query
 embedding model.
 
-## The demo (PRD §20)
+## The demo (PRD 20)
 
 Seeded users: Admin, Alice, Bob, Charlie.
 - **Q3 Financials**: Alice → viewer, Charlie → owner, Bob → no access
