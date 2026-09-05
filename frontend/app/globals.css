@@ -1,1 +1,272 @@
 @import "tailwindcss";
+
+@theme {
+  --color-navy: #15153F;
+  --color-navy-light: #1E1E4A;
+  --color-navy-dark: #0D0D2B;
+  --color-muted: #686886;
+  --color-purple: #6B2CFF;
+  --color-purple-light: #9A72FF;
+  --color-lavender: #EEE8FF;
+  --color-page-bg: #FAFAFF;
+  --color-card: #FFFFFF;
+  --color-border: #E8E6F1;
+  --color-success: #24B47E;
+  --color-error: #EF5B73;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* Base resets */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-page-bg);
+  color: var(--color-navy);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Headings — tight, heavy, editorial */
+h1, h2, h3 {
+  letter-spacing: -0.065em;
+  line-height: 0.95;
+  font-weight: 750;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 3px;
+}
+
+/* Selection */
+::selection {
+  background: var(--color-lavender);
+  color: var(--color-navy);
+}
+
+/* Utility: glass card */
+.glass-card {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+}
+
+/* Utility: purple gradient */
+.gradient-purple {
+  background: linear-gradient(135deg, #6B2CFF 0%, #9A72FF 100%);
+}
+
+/* Utility: navy surface */
+.navy-surface {
+  background: var(--color-navy);
+  color: #FFFFFF;
+}
+
+/* Pill badge */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.badge-allowed {
+  background: rgba(36, 180, 126, 0.12);
+  color: #24B47E;
+}
+
+.badge-blocked {
+  background: rgba(239, 91, 115, 0.12);
+  color: #EF5B73;
+}
+
+.badge-auth {
+  background: rgba(107, 44, 255, 0.12);
+  color: #6B2CFF;
+}
+
+.badge-viewer {
+  background: rgba(107, 44, 255, 0.08);
+  color: #6B2CFF;
+}
+
+.badge-editor {
+  background: rgba(154, 114, 255, 0.15);
+  color: #9A72FF;
+}
+
+.badge-owner {
+  background: rgba(21, 21, 63, 0.08);
+  color: #15153F;
+}
+
+/* Button base */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border-radius: 9999px;
+  background: var(--color-navy);
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 12px rgba(21, 21, 63, 0.15);
+}
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(21, 21, 63, 0.25);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 28px;
+  border-radius: 9999px;
+  background: var(--color-card);
+  color: var(--color-navy);
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.btn-secondary:hover {
+  border-color: var(--color-purple-light);
+  box-shadow: 0 2px 12px rgba(107, 44, 255, 0.08);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 500;
+  font-size: 13px;
+  border: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-ghost:hover {
+  background: var(--color-lavender);
+  color: var(--color-navy);
+}
+
+/* Kicker / category label */
+.kicker {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-purple);
+}
+
+/* Input */
+.input-field {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  color: var(--color-navy);
+  font-size: 14px;
+  font-family: var(--font-sans);
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.input-field:focus {
+  border-color: var(--color-purple);
+  box-shadow: 0 0 0 3px rgba(107, 44, 255, 0.1);
+}
+.input-field::placeholder {
+  color: var(--color-muted);
+  opacity: 0.6;
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out forwards;
+}
+
+.animate-slide-in {
+  animation: slideInRight 0.4s ease-out forwards;
+}
+
+/* Section spacing */
+.section-spacing {
+  padding: 105px 0;
+}
+
+@media (max-width: 900px) {
+  .section-spacing {
+    padding: 64px 0;
+  }
+}

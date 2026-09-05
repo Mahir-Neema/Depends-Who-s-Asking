@@ -11,7 +11,7 @@ import java.util.Random;
  */
 public class FakeEmbeddingClient implements EmbeddingClient {
 
-    public static final int DIM = 1536;
+    public static final int DIM = 768;
 
     @Override
     public List<float[]> embed(List<String> texts) {

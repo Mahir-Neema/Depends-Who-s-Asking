@@ -86,9 +86,29 @@ export const api = {
     request<void>(`/api/documents/${docId}/permissions/${userId}`, {
       method: "DELETE",
     }),
+  userAccessSummary: async (): Promise<Record<string, { docName: string; perm: string; isOwner: boolean }[]>> => {
+    const data = await request<{ userId: string; documents: { documentName: string; permission: string; isOwner: boolean }[] }[]>("/api/user-access");
+    const map: Record<string, { docName: string; perm: string; isOwner: boolean }[]> = {};
+    for (const row of data) {
+      map[row.userId] = row.documents.map((d) => ({
+        docName: d.documentName,
+        perm: d.permission,
+        isOwner: d.isOwner,
+      }));
+    }
+    return map;
+  },
   upload: (file: File) => {
     const form = new FormData();
     form.append("file", file);
     return request<Doc>("/api/documents", { method: "POST", body: form });
   },
+  deleteDocument: (docId: string) =>
+    request<void>(`/api/documents/${docId}`, { method: "DELETE" }),
+  createUser: (id: string, name: string, email?: string, role?: string) =>
+    request<User>("/api/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, name, email, role }),
+    }),
 };

@@ -20,9 +20,9 @@ class ChunkRepositoryTest extends IntegrationTest {
     @Autowired DocumentRepository documents;
     @Autowired ChunkRepository chunks;
 
-    /** A 1536-dim unit vector with a single hot dimension — easy to reason about cosine distance. */
+    /** A 768-dim unit vector with a single hot dimension — easy to reason about cosine distance. */
     private static float[] vec(int hotIndex) {
-        float[] v = new float[1536];
+        float[] v = new float[768];
         v[hotIndex] = 1.0f;
         return v;
     }

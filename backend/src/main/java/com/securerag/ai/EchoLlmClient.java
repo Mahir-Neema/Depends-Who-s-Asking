@@ -9,7 +9,7 @@ public class EchoLlmClient implements LlmClient {
 
     @Override
     public String complete(String systemPrompt, String userMessage) {
-        return "(no OPENAI_API_KEY set — echoing the authorized context instead of a generated answer)\n\n"
+        return "(no API key configured — echoing the authorized context instead of a generated answer)\n\n"
                 + userMessage;
     }
 }

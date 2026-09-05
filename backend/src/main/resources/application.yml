@@ -14,6 +14,12 @@ securerag:
   top-k: 10
   upload-dir: ./data/uploads
 
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  embedding-model: gemini-embedding-001
+  chat-model: gemini-2.5-flash
+  base-url: https://generativelanguage.googleapis.com
+
 openai:
   api-key: ${OPENAI_API_KEY:}
   embedding-model: text-embedding-3-small

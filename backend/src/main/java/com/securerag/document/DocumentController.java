@@ -6,12 +6,16 @@ import com.securerag.user.User;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class DocumentController {
@@ -38,9 +42,9 @@ public class DocumentController {
     @PostMapping("/api/documents")
     public DocumentResponse upload(@RequestHeader(value = "X-User-Id", required = false) String userId,
                                    @RequestParam("file") MultipartFile file) throws IOException {
-        User admin = currentUser.requireAdmin(userId);
+        User user = currentUser.require(userId);
         return DocumentResponse.from(
-                documentService.upload(admin, file.getOriginalFilename(), file.getBytes()));
+                documentService.upload(user, file.getOriginalFilename(), file.getBytes()));
     }
 
     @GetMapping("/api/documents")
@@ -52,5 +56,22 @@ public class DocumentController {
             all = all.stream().filter(d -> allowed.contains(d.id())).toList();
         }
         return all.stream().map(DocumentResponse::from).toList();
+    }
+
+    private static final Set<String> SEED_DOCS = Set.of("q3-financials.txt", "engineering-roadmap.txt");
+
+    @DeleteMapping("/api/documents/{id}")
+    public void delete(@RequestHeader(value = "X-User-Id", required = false) String userId,
+                       @PathVariable String id) {
+        User user = currentUser.require(userId);
+        Document doc = documents.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+        if (SEED_DOCS.contains(doc.name())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot delete sample documents");
+        }
+        if (!"ADMIN".equals(user.role()) && !doc.ownerId().equals(user.id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only admin or owner can delete");
+        }
+        documentService.delete(doc);
     }
 }

@@ -43,4 +43,10 @@ public class DocumentRepository {
     public void updateStatus(String id, String status) {
         jdbc.update("UPDATE documents SET status = ? WHERE id = ?", status, id);
     }
+
+    public void deleteById(String id) {
+        jdbc.update("DELETE FROM document_chunks WHERE document_id = ?", id);
+        jdbc.update("DELETE FROM permissions WHERE document_id = ?", id);
+        jdbc.update("DELETE FROM documents WHERE id = ?", id);
+    }
 }

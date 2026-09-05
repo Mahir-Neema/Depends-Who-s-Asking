@@ -35,14 +35,19 @@ public class TextExtractor {
 
     private String extractPdf(byte[] bytes) throws IOException {
         try (PDDocument doc = Loader.loadPDF(bytes)) {
-            return new PDFTextStripper().getText(doc);
+            return stripNullBytes(new PDFTextStripper().getText(doc));
         }
     }
 
     private String extractDocx(byte[] bytes) throws IOException {
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(bytes));
              XWPFWordExtractor extractor = new XWPFWordExtractor(doc)) {
-            return extractor.getText();
+            return stripNullBytes(extractor.getText());
         }
+    }
+
+    /** Remove null bytes that break PostgreSQL UTF-8 encoding. */
+    private String stripNullBytes(String text) {
+        return text.replace("\0", "");
     }
 }

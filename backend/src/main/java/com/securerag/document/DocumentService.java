@@ -38,4 +38,14 @@ public class DocumentService {
         ingestion.ingest(id, filename, bytes); // synchronous in MVP; Kafka takes over in Phase 4
         return documents.findById(id).orElseThrow();
     }
+
+    public void delete(Document doc) {
+        try {
+            if (doc.storagePath() != null) {
+                Files.deleteIfExists(Path.of(doc.storagePath()));
+            }
+        } catch (IOException ignored) {
+        }
+        documents.deleteById(doc.id());
+    }
 }

@@ -65,11 +65,12 @@ class ApiIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void nonAdminCannotUpload() throws Exception {
+    void nonAdminCanUpload() throws Exception {
         mvc.perform(multipart("/api/documents")
                         .file(new MockMultipartFile("file", "x.txt", "text/plain", "hi".getBytes()))
                         .header("X-User-Id", "alice"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("x.txt"));
     }
 
     @Test

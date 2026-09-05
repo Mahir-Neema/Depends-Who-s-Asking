@@ -12,10 +12,10 @@ class FakeEmbeddingClientTest {
     private final FakeEmbeddingClient client = new FakeEmbeddingClient();
 
     @Test
-    void producesDeterministic1536DimUnitVectors() {
+    void producesDeterministic768DimUnitVectors() {
         float[] a1 = client.embedOne("hello");
         float[] a2 = client.embedOne("hello");
-        assertEquals(1536, a1.length);
+        assertEquals(768, a1.length);
         assertArrayEquals(a1, a2, 0.0f);
 
         double norm = 0;
