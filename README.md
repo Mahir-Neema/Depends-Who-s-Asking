@@ -19,7 +19,7 @@ Open http://localhost:3000.
 Optional: `export OPENAI_API_KEY=sk-...` or `export GEMINI_API_KEY=...` before starting the backend to use
 real embeddings and LLM. Without a key the system uses deterministic fake embeddings and an echo LLM.
 
-## The demo (PRD §20)
+## The demo (PRD 20)
 
 Seeded users: Admin, Alice, Bob, Charlie.
 - **Q3 Financials**: Alice → viewer, Charlie → owner, Bob → no access
