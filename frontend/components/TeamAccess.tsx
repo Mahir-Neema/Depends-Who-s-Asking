@@ -19,7 +19,12 @@ export default function TeamAccess({ doc }: { doc: Doc }) {
         setRows(r.filter((row) => row.userId === null));
         setError("");
       })
-      .catch((e) => setError(String(e)));
+      .catch((e) => {
+        const msg = String(e);
+        setError(msg.startsWith("Error: 403:") || msg.startsWith("403:")
+          ? "Only admins or the document owner can manage team access."
+          : msg);
+      });
   }, [doc.id]);
 
   useEffect(() => {

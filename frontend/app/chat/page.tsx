@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
-import { api, QueryResult } from "@/lib/api";
+import { useEffect, useRef, useState } from "react";
+import { api, ChatTurn, getCurrentUserId, QueryResult } from "@/lib/api";
 import DebugPanel from "@/components/DebugPanel";
+import MarkdownMessage from "@/components/MarkdownMessage";
 import Navbar from "@/components/Navbar";
 
 interface Turn {
@@ -10,15 +11,109 @@ interface Turn {
   error?: string;
 }
 
+const CHAT_KEY_PREFIX = "securerag.chat.";
+
+function chatStorageKey(userId: string): string {
+  return `${CHAT_KEY_PREFIX}${userId}`;
+}
+
+function loadSavedTurns(userId: string): Turn[] {
+  if (typeof window === "undefined" || !userId) return [];
+  try {
+    const raw = localStorage.getItem(chatStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveTurns(userId: string, turns: Turn[]): void {
+  if (typeof window === "undefined" || !userId) return;
+  try {
+    const completed = turns.filter((t) => t.result || t.error);
+    if (completed.length === 0) {
+      localStorage.removeItem(chatStorageKey(userId));
+    } else {
+      localStorage.setItem(chatStorageKey(userId), JSON.stringify(completed));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function formatError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err);
+  const match = raw.match(/^\d+:\s*(\{.*\})$/);
+  if (match) {
+    try {
+      const body = JSON.parse(match[1]);
+      return body.message || `${body.status ?? ""} ${body.error ?? raw}`.trim();
+    } catch {
+      return raw;
+    }
+  }
+  return raw;
+}
+
+const isNoAccess = (answer: string) =>
+  answer.includes("I couldn't find an answer in the documents you have access to.") ||
+  answer.includes("I do not have access to that information.");
+
 export default function ChatPage() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
+  const [userId, setUserId] = useState("");
+  const [hydratedUser, setHydratedUser] = useState("");
+  const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  async function ask(e: React.FormEvent) {
-    e.preventDefault();
-    const q = question.trim();
+  useEffect(() => {
+    const sync = () => {
+      const uid = getCurrentUserId();
+      setUserId(uid);
+      if (uid) {
+        setTurns(loadSavedTurns(uid));
+        setHydratedUser(uid);
+      }
+    };
+    sync();
+    window.addEventListener("securerag-user-changed", sync);
+    return () => window.removeEventListener("securerag-user-changed", sync);
+  }, []);
+
+  useEffect(() => {
+    if (userId && hydratedUser === userId) {
+      saveTurns(userId, turns);
+    }
+  }, [turns, userId, hydratedUser]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [turns.length, busy]);
+
+  function clearChat() {
+    if (busy) return;
+    setTurns([]);
+    if (userId) {
+      try {
+        localStorage.removeItem(chatStorageKey(userId));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  async function submitQuestion(text: string) {
+    const q = text.trim();
     if (!q || busy) return;
+
+    const history: ChatTurn[] = turns
+      .filter((t) => t.result && !isNoAccess(t.result.answer))
+      .slice(-6)
+      .map((t) => ({ question: t.question, answer: t.result!.answer }));
+
     setQuestion("");
     setBusy(true);
     setTurns((t) => [...t, { question: q }]);
@@ -27,15 +122,18 @@ export default function ChatPage() {
         t.map((turn, i) => (i === t.length - 1 ? { ...turn, ...patch } : turn)),
       );
     try {
-      patchLast({ result: await api.query(q) });
+      patchLast({ result: await api.query(q, history) });
     } catch (err) {
-      patchLast({ error: String(err) });
+      patchLast({ error: formatError(err) });
     } finally {
       setBusy(false);
     }
   }
 
-  const noAccessAnswer = "You don't have access to any documents containing this information.";
+  async function ask(e: React.FormEvent) {
+    e.preventDefault();
+    await submitQuestion(question);
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-page-bg">
@@ -55,7 +153,7 @@ export default function ChatPage() {
             </h2>
             <p className="mt-2 max-w-md text-[14px] text-muted">
               SecureRAG will only retrieve information from documents you have
-              permission to access. Try asking about Q3 revenue or the engineering roadmap.
+              permission to access. Follow-up questions remember your current session.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-2">
               {[
@@ -65,17 +163,40 @@ export default function ChatPage() {
               ].map((suggestion) => (
                 <button
                   key={suggestion}
-                  onClick={() => setQuestion(suggestion)}
+                  onClick={() => submitQuestion(suggestion)}
                   className="rounded-full border border-border bg-card px-4 py-2 text-[13px] text-muted transition-all hover:border-purple-light hover:text-navy"
                 >
                   {suggestion}
                 </button>
               ))}
             </div>
+            {userId && (
+              <p className="mt-5 text-[12px] text-muted">
+                Chatting as <span className="font-semibold text-navy">{userId}</span>
+              </p>
+            )}
           </div>
         ) : (
           /* Chat turns */
           <div className="space-y-6 pb-32">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <div className="flex items-center gap-2 text-[12px] text-muted">
+                <span>
+                  Saved locally for <span className="font-semibold text-navy">{userId}</span>
+                </span>
+                <span>&bull;</span>
+                <span>{turns.length} message{turns.length !== 1 ? "s" : ""}</span>
+              </div>
+              <button
+                type="button"
+                onClick={clearChat}
+                disabled={busy}
+                className="rounded-lg px-2.5 py-1 text-[12px] font-medium text-muted transition-colors hover:bg-card hover:text-error disabled:opacity-50"
+              >
+                Clear chat
+              </button>
+            </div>
+
             {turns.map((t, i) => (
               <div key={i} className="animate-fade-in-up">
                 {/* User question */}
@@ -87,7 +208,7 @@ export default function ChatPage() {
 
                 {/* Answer */}
                 <div className="mt-3 flex justify-start">
-                  <div className="max-w-[90%]">
+                  <div className="w-full max-w-[92%]">
                     {t.error && (
                       <div className="rounded-2xl border border-error/20 bg-error/5 px-5 py-3 text-[13px] text-error">
                         {t.error}
@@ -95,13 +216,11 @@ export default function ChatPage() {
                     )}
                     {t.result && (
                       <div className="rounded-2xl border border-border bg-card px-6 py-5 shadow-sm">
-                        {/* Answer text */}
-                        <p className="whitespace-pre-wrap text-[14px] leading-[1.7] text-navy">
-                          {t.result.answer}
-                        </p>
+                        {/* Answer markdown */}
+                        <MarkdownMessage content={t.result.answer} />
 
                         {/* Sources */}
-                        {t.result.sources.length > 0 && (
+                        {t.result.sources.length > 0 && !isNoAccess(t.result.answer) && (
                           <div className="mt-4 flex flex-wrap items-center gap-2">
                             <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                               Sources
@@ -121,13 +240,13 @@ export default function ChatPage() {
                         )}
 
                         {/* No access indicator */}
-                        {t.result.answer.includes(noAccessAnswer) && (
+                        {isNoAccess(t.result.answer) && (
                           <div className="mt-3 flex items-center gap-2">
                             <span className="badge badge-blocked text-[10px]">
                               <svg className="mr-1 h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                               </svg>
-                              Access Denied
+                              Access Restricted
                             </span>
                           </div>
                         )}
@@ -152,6 +271,7 @@ export default function ChatPage() {
                 </div>
               </div>
             ))}
+            <div ref={bottomRef} />
           </div>
         )}
       </div>
@@ -165,7 +285,7 @@ export default function ChatPage() {
           <input
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a question about your documents…"
+            placeholder="Ask a question or follow-up (e.g. 'give me in table format')…"
             className="input-field flex-1"
           />
           <button

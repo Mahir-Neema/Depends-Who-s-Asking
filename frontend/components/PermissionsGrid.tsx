@@ -28,7 +28,12 @@ export default function PermissionsGrid({
         setRows(r);
         setError("");
       })
-      .catch((e) => setError(String(e)))
+      .catch((e) => {
+        const msg = String(e);
+        setError(msg.startsWith("Error: 403:") || msg.startsWith("403:")
+          ? "Only admins or the document owner can manage permissions."
+          : msg);
+      })
       .finally(() => setLoading(false));
   }, [doc.id]);
 

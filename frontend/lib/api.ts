@@ -61,6 +61,10 @@ export interface QueryResult {
   sources: Source[];
   debug: QueryDebug;
 }
+export interface ChatTurn {
+  question: string;
+  answer: string;
+}
 export interface PermissionRow {
   subject: string;
   userId: string | null;
@@ -71,11 +75,13 @@ export type ContainerKind = "groups" | "projects";
 export const api = {
   users: () => request<User[]>("/api/users"),
   documents: () => request<Doc[]>("/api/documents"),
-  query: (question: string) =>
+  query: (question: string, history?: ChatTurn[]) =>
     request<QueryResult>("/api/query", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify(
+        history && history.length > 0 ? { question, history } : { question },
+      ),
     }),
   permissionsFor: (docId: string) =>
     request<PermissionRow[]>(`/api/documents/${docId}/permissions`),

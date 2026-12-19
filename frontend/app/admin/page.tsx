@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { api, Doc, User } from "@/lib/api";
+import { api, Doc, getCurrentUserId, User } from "@/lib/api";
 import Navbar from "@/components/Navbar";
 import PermissionsGrid from "@/components/PermissionsGrid";
 import UploadForm from "@/components/UploadForm";
@@ -12,6 +12,7 @@ const SEED_DOCS = ["q3-financials.txt", "engineering-roadmap.txt"];
 export default function AdminPage() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [users, setUsers] = useState<User[]>([]);
+  const [currentUserId, setCurrentUserId] = useState("");
   const [error, setError] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
 
@@ -24,6 +25,16 @@ export default function AdminPage() {
   const [userMsg, setUserMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const refresh = useCallback(async () => {
+    const uid = getCurrentUserId();
+    setCurrentUserId(uid);
+    if (!uid) {
+      try {
+        setUsers(await api.users());
+      } catch {
+        // wait for UserSwitcher to initialize default user
+      }
+      return;
+    }
     try {
       const [d, u] = await Promise.all([api.documents(), api.users()]);
       setDocs(d);
@@ -36,7 +47,12 @@ export default function AdminPage() {
 
   useEffect(() => {
     refresh();
+    window.addEventListener("securerag-user-changed", refresh);
+    return () => window.removeEventListener("securerag-user-changed", refresh);
   }, [refresh]);
+
+  const currentUser = users.find((u) => u.id === currentUserId);
+  const isAdmin = currentUser?.role?.toUpperCase() === "ADMIN";
 
   async function handleDelete(docId: string) {
     if (!confirm("Delete this document? This cannot be undone.")) return;
@@ -122,7 +138,16 @@ export default function AdminPage() {
           {/* Left column: Upload + Documents */}
           <div>
             <UploadForm onUploaded={refresh} />
-            <GroupMembers users={users} />
+            {isAdmin ? (
+              <GroupMembers users={users} />
+            ) : (
+              <section className="mt-8 rounded-2xl border border-border bg-card p-6 text-sm">
+                <h2 className="text-[18px] font-bold tracking-tight text-navy">Groups &amp; Projects</h2>
+                <p className="mt-1 text-[13px] text-muted">
+                  Admin role required to manage ReBAC group and project memberships. Switch to <span className="font-semibold text-navy">Admin</span> in the top-right menu.
+                </p>
+              </section>
+            )}
 
             {/* Documents */}
             <div className="mt-8">
@@ -189,8 +214,16 @@ export default function AdminPage() {
                         {/* Permissions */}
                         <div className="px-6 py-4">
                           <p className="kicker mb-1">Access Control</p>
-                          <PermissionsGrid doc={doc} users={users} />
-                          <TeamAccess doc={doc} />
+                          {isAdmin || currentUser?.id === doc.ownerId ? (
+                            <>
+                              <PermissionsGrid doc={doc} users={users} />
+                              <TeamAccess doc={doc} />
+                            </>
+                          ) : (
+                            <p className="mt-2 text-[13px] text-muted">
+                              View-only access — only admins or the document owner can manage permissions for this document.
+                            </p>
+                          )}
                         </div>
                       </div>
                     );

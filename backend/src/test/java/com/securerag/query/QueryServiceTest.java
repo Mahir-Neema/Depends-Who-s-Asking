@@ -76,4 +76,53 @@ class QueryServiceTest {
         assertEquals(QueryService.NO_ACCESS_ANSWER, result.answer());
         assertTrue(result.sources().isEmpty());
     }
+
+    @Test
+    void followUpHistoryContextualizesRetrievalAndPromptWhileEnforcingAuthz() {
+        List<ChatTurn> history = List.of(new ChatTurn("What is our Q3 revenue?", "Total revenue was $42M."));
+        when(embeddings.embedOne("What is our Q3 revenue?\ngive me in table format"))
+                .thenReturn(new float[]{1f});
+        when(authz.listAccessibleDocumentIds("alice")).thenReturn(Set.of("doc_1"));
+        when(chunks.searchAuthorized(any(), eq(Set.of("doc_1")), eq(10))).thenReturn(List.of(
+                new RetrievedChunk("c1", "doc_1", "Q3 Financials", "Total revenue: $42M", 0.1)));
+        when(authz.checkPermission("alice", "doc_1", PermissionType.VIEWER)).thenReturn(true);
+        when(llm.complete(anyString(), anyString())).thenReturn("| Metric | Value |\n|---|---|\n| Revenue | $42M |");
+
+        QueryResult result = service.answer("alice", "give me in table format", history);
+
+        ArgumentCaptor<String> userMessage = ArgumentCaptor.forClass(String.class);
+        verify(llm).complete(anyString(), userMessage.capture());
+        assertTrue(userMessage.getValue().contains("What is our Q3 revenue?"));
+        assertTrue(userMessage.getValue().contains("give me in table format"));
+        assertTrue(result.answer().contains("| Revenue | $42M |"));
+    }
+
+    @Test
+    void historyDoesNotBypassRevokedAccess() {
+        List<ChatTurn> history = List.of(new ChatTurn("What is our Q3 revenue?", "Total revenue was $42M."));
+        when(embeddings.embedOne("What is our Q3 revenue?\ngive me in table format"))
+                .thenReturn(new float[]{1f});
+        when(authz.listAccessibleDocumentIds("alice")).thenReturn(Set.of());
+        when(chunks.searchAuthorized(any(), eq(Set.of()), eq(10))).thenReturn(List.of());
+
+        QueryResult result = service.answer("alice", "give me in table format", history);
+
+        verifyNoInteractions(llm);
+        assertEquals(QueryService.NO_ACCESS_ANSWER, result.answer());
+    }
+
+    @Test
+    void omitsSourcesWhenLlmRefusesOutOfScopeQuestion() {
+        when(embeddings.embedOne("say happy birthday")).thenReturn(new float[]{1f});
+        when(authz.listAccessibleDocumentIds("alice")).thenReturn(Set.of("doc_1"));
+        when(chunks.searchAuthorized(any(), eq(Set.of("doc_1")), eq(10))).thenReturn(List.of(
+                new RetrievedChunk("c1", "doc_1", "q3-financials.txt", "Total revenue $42M", 0.5)));
+        when(authz.checkPermission("alice", "doc_1", PermissionType.VIEWER)).thenReturn(true);
+        when(llm.complete(anyString(), anyString())).thenReturn("I do not have access to that information.");
+
+        QueryResult result = service.answer("alice", "say happy birthday");
+
+        assertTrue(result.sources().isEmpty(), "Refusal responses should not cite unrelated sources");
+        assertEquals(1, result.debug().authorizedChunks());
+    }
 }

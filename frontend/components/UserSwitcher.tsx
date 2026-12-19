@@ -9,13 +9,12 @@ function UserAvatar({ name, role }: { name: string; role: string }) {
     .join("")
     .toUpperCase()
     .slice(0, 2);
-  const colors: Record<string, string> = {
-    admin: "bg-purple text-white",
-    user: "bg-lavender text-navy",
-  };
+  const isAdmin = role.toUpperCase() === "ADMIN";
   return (
     <div
-      className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${colors[role] ?? colors.user}`}
+      className={`flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold ${
+        isAdmin ? "bg-purple text-white" : "bg-lavender text-navy"
+      }`}
     >
       {initials}
     </div>
@@ -31,8 +30,20 @@ export default function UserSwitcher() {
   const [accessMap, setAccessMap] = useState<AccessMap>({});
 
   useEffect(() => {
-    setCurrent(getCurrentUserId());
-    api.users().then(setUsers).catch(() => setUsers([]));
+    const stored = getCurrentUserId();
+    setCurrent(stored);
+    api
+      .users()
+      .then((list) => {
+        setUsers(list);
+        if (list.length > 0 && (!stored || !list.some((u) => u.id === stored))) {
+          const fallback = list.find((u) => u.id === "alice")?.id ?? list[0].id;
+          setCurrentUserId(fallback);
+          setCurrent(fallback);
+          window.dispatchEvent(new Event("securerag-user-changed"));
+        }
+      })
+      .catch(() => setUsers([]));
     api.userAccessSummary().then(setAccessMap).catch(() => {});
   }, []);
 
@@ -97,7 +108,7 @@ export default function UserSwitcher() {
                     </div>
                     <span
                       className={`badge text-[10px] py-0.5 px-2 ${
-                        u.role === "admin" ? "badge-auth" : "badge-allowed"
+                        u.role.toUpperCase() === "ADMIN" ? "badge-auth" : "badge-allowed"
                       }`}
                     >
                       {u.role}

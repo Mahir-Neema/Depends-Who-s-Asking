@@ -2,6 +2,7 @@ package com.securerag.query;
 
 import com.securerag.auth.CurrentUserService;
 import com.securerag.user.User;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -12,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class QueryController {
 
-    public record QueryRequest(String question) {}
+    public record QueryRequest(String question, List<ChatTurn> history) {}
 
     private final QueryService queryService;
     private final CurrentUserService currentUser;
@@ -29,6 +30,9 @@ public class QueryController {
         if (request.question() == null || request.question().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "question is required");
         }
-        return queryService.answer(user.id(), request.question());
+        if (request.history() == null || request.history().isEmpty()) {
+            return queryService.answer(user.id(), request.question());
+        }
+        return queryService.answer(user.id(), request.question(), request.history());
     }
 }

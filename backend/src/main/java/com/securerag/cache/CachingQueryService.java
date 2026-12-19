@@ -6,11 +6,13 @@ import com.securerag.ai.EmbeddingClient;
 import com.securerag.ai.LlmClient;
 import com.securerag.authz.AuthorizationService;
 import com.securerag.chunk.ChunkRepository;
+import com.securerag.query.ChatTurn;
 import com.securerag.query.PromptBuilder;
 import com.securerag.query.QueryDebug;
 import com.securerag.query.QueryResult;
 import com.securerag.query.QueryService;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import org.slf4j.Logger;
@@ -44,7 +46,20 @@ public class CachingQueryService extends QueryService {
 
     @Override
     public QueryResult answer(String userId, String question) {
-        String hash = CachingEmbeddingClient.sha256(question.trim().toLowerCase(Locale.ROOT));
+        return answer(userId, question, List.of());
+    }
+
+    @Override
+    public QueryResult answer(String userId, String question, List<ChatTurn> history) {
+        List<ChatTurn> safeHistory = history == null ? List.of() : history;
+        StringBuilder cacheInput = new StringBuilder(question.trim().toLowerCase(Locale.ROOT));
+        for (ChatTurn turn : safeHistory) {
+            cacheInput.append('|')
+                    .append(turn.question() == null ? "" : turn.question().trim().toLowerCase(Locale.ROOT))
+                    .append(':')
+                    .append(turn.answer() == null ? "" : turn.answer().trim());
+        }
+        String hash = CachingEmbeddingClient.sha256(cacheInput.toString());
         String key = null;
         try {
             key = keys.key("query", userId, hash);
@@ -58,7 +73,7 @@ public class CachingQueryService extends QueryService {
             key = null;
         }
 
-        QueryResult result = super.answer(userId, question);
+        QueryResult result = super.answer(userId, question, safeHistory);
 
         if (key != null) {
             try {

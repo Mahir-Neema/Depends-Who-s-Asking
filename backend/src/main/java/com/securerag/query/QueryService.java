@@ -46,10 +46,16 @@ public class QueryService {
     }
 
     public QueryResult answer(String userId, String question) {
+        return answer(userId, question, List.of());
+    }
+
+    public QueryResult answer(String userId, String question, List<ChatTurn> history) {
         String requestId = UUID.randomUUID().toString();
         long start = System.currentTimeMillis();
+        List<ChatTurn> safeHistory = history == null ? List.of() : history;
 
-        float[] queryVector = embeddings.embedOne(question);
+        String retrievalQuery = prompts.buildRetrievalQuery(question, safeHistory);
+        float[] queryVector = embeddings.embedOne(retrievalQuery);
         Set<String> allowedDocuments = authz.listAccessibleDocumentIds(userId);
         List<RetrievedChunk> candidates = chunks.searchAuthorized(queryVector, allowedDocuments, topK);
         List<RetrievedChunk> authorized = candidates.stream()
@@ -66,14 +72,18 @@ public class QueryService {
         }
 
         long llmStart = System.currentTimeMillis();
-        String answer = llm.complete(PromptBuilder.SYSTEM_PROMPT,
-                prompts.buildUserMessage(question, authorized));
+        String userMessage = safeHistory.isEmpty()
+                ? prompts.buildUserMessage(question, authorized)
+                : prompts.buildUserMessage(question, authorized, safeHistory);
+        String answer = llm.complete(PromptBuilder.SYSTEM_PROMPT, userMessage);
         long llmMillis = System.currentTimeMillis() - llmStart;
 
-        List<Source> sources = authorized.stream()
-                .map(c -> new Source(c.documentId(), c.documentName()))
-                .distinct()
-                .toList();
+        List<Source> sources = isRefusal(answer)
+                ? List.of()
+                : authorized.stream()
+                        .map(c -> new Source(c.documentId(), c.documentName()))
+                        .distinct()
+                        .toList();
 
         log.info("query request_id={} user_id={} allowed_docs={} candidates={} authorized={} "
                         + "retrieval_ms={} llm_ms={}",
@@ -81,6 +91,14 @@ public class QueryService {
                 retrievalMillis, llmMillis);
         return new QueryResult(answer, sources,
                 new QueryDebug(requestId, candidates.size(), authorized.size(), retrievalMillis, llmMillis, false));
+    }
+
+    private static boolean isRefusal(String answer) {
+        if (answer == null) {
+            return false;
+        }
+        return answer.contains("I do not have access to that information.")
+                || answer.contains(NO_ACCESS_ANSWER);
     }
 
     /** Hooks for the query cache; no-ops in the base service. */
