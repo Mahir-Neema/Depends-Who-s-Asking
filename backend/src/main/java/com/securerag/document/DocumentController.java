@@ -6,6 +6,11 @@ import com.securerag.user.User;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+import com.securerag.authz.PermissionType;
+import com.securerag.events.EventPublishException;
+import com.securerag.ingest.IngestionException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -73,5 +78,29 @@ public class DocumentController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only admin or owner can delete");
         }
         documentService.delete(doc);
+    }
+
+    @GetMapping("/api/documents/{documentId}")
+    public DocumentResponse get(@RequestHeader(value = "X-User-Id", required = false) String userId,
+                                @PathVariable String documentId) {
+        User user = currentUser.require(userId);
+        Document doc = documents.findById(documentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown document"));
+        boolean allowed = "ADMIN".equals(user.role())
+                || authz.checkPermission(user.id(), documentId, PermissionType.VIEWER);
+        if (!allowed) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown document");
+        }
+        return DocumentResponse.from(doc);
+    }
+
+    @ExceptionHandler(IngestionException.class)
+    public ResponseEntity<String> ingestionFailed(IngestionException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(e.getMessage());
+    }
+
+    @ExceptionHandler(EventPublishException.class)
+    public ResponseEntity<String> publishFailed(EventPublishException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(e.getMessage());
     }
 }

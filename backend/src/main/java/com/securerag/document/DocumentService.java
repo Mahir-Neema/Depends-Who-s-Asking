@@ -1,6 +1,10 @@
 package com.securerag.document;
 
-import com.securerag.ingest.IngestionService;
+import com.securerag.authz.AuthorizationService;
+import com.securerag.authz.PermissionStore;
+import com.securerag.events.DocumentUploadedEvent;
+import com.securerag.events.EventPublisher;
+import com.securerag.query.QueryService;
 import com.securerag.user.User;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -14,13 +18,21 @@ import org.springframework.stereotype.Service;
 public class DocumentService {
 
     private final DocumentRepository documents;
-    private final IngestionService ingestion;
+    private final EventPublisher publisher;
+    private final AuthorizationService authz;
+    private final QueryService queryService;
+    private final PermissionStore permissionStore;
     private final Path uploadDir;
 
-    public DocumentService(DocumentRepository documents, IngestionService ingestion,
+    public DocumentService(DocumentRepository documents, EventPublisher publisher,
+                           AuthorizationService authz, QueryService queryService,
+                           PermissionStore permissionStore,
                            @Value("${securerag.upload-dir:./data/uploads}") String uploadDir) {
         this.documents = documents;
-        this.ingestion = ingestion;
+        this.publisher = publisher;
+        this.authz = authz;
+        this.queryService = queryService;
+        this.permissionStore = permissionStore;
         this.uploadDir = Path.of(uploadDir);
     }
 
@@ -32,10 +44,14 @@ public class DocumentService {
             Files.write(stored, bytes);
             documents.save(new Document(id, filename, owner.id(), owner.tenantId(),
                     stored.toString(), "PENDING"));
+            permissionStore.registerOwner(id, owner.id());
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to store upload " + filename, e);
         }
-        ingestion.ingest(id, filename, bytes); // synchronous in MVP; Kafka takes over in Phase 4
+        authz.invalidate(owner.id(), id);       // owner's accessible-document set changed
+        queryService.invalidateUser(owner.id());
+        // Inline publisher ingests right here; Kafka publisher hands off to the worker.
+        publisher.publishDocumentUploaded(DocumentUploadedEvent.of(id, owner.tenantId()));
         return documents.findById(id).orElseThrow();
     }
 

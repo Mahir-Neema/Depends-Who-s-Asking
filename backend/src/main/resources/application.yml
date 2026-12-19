@@ -7,12 +7,45 @@ spring:
     multipart:
       max-file-size: 20MB
       max-request-size: 20MB
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: securerag-ingestion
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+      sasl.mechanism: ${KAFKA_SASL_MECHANISM:PLAIN}
+      sasl.jaas.config: ${KAFKA_SASL_JAAS_CONFIG:}
+    ssl:
+      trust-store-location: ${KAFKA_SSL_TRUSTSTORE_LOCATION:}
+      trust-store-password: ${KAFKA_SSL_TRUSTSTORE_PASSWORD:}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6379}
 
 securerag:
   chunk-size: 800
   chunk-overlap: 100
   top-k: 10
   upload-dir: ./data/uploads
+  kafka:
+    enabled: ${KAFKA_ENABLED:false}
+    consumer-enabled: ${KAFKA_CONSUMER_ENABLED:true}
+    topic: document-uploaded
+  redis:
+    enabled: ${REDIS_ENABLED:false}
+  authz:
+    backend: ${AUTHZ_BACKEND:relational}
+  openfga:
+    url: ${OPENFGA_URL:http://localhost:8090}
+    store-name: ${OPENFGA_STORE_NAME:securerag}
+  cache:
+    authz-ttl-seconds: 300
+    query-ttl-seconds: 60
+    embedding-ttl-seconds: 86400
 
 gemini:
   api-key: ${GEMINI_API_KEY:}

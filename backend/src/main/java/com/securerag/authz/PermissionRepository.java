@@ -35,4 +35,11 @@ public class PermissionRepository {
                 WHERE document_id = ? ORDER BY user_id
                 """, MAPPER, documentId);
     }
+
+    public List<PermissionGrant> findAll() {
+        return jdbc.query("""
+                SELECT user_id, document_id, permission FROM permissions
+                ORDER BY document_id, user_id
+                """, MAPPER);
+    }
 }

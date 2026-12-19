@@ -62,7 +62,7 @@ public class QueryService {
                             + "retrieval_ms={} llm_ms=0",
                     requestId, userId, allowedDocuments.size(), candidates.size(), retrievalMillis);
             return new QueryResult(NO_ACCESS_ANSWER, List.of(),
-                    new QueryDebug(requestId, candidates.size(), 0, retrievalMillis, 0));
+                    new QueryDebug(requestId, candidates.size(), 0, retrievalMillis, 0, false));
         }
 
         long llmStart = System.currentTimeMillis();
@@ -80,6 +80,13 @@ public class QueryService {
                 requestId, userId, allowedDocuments.size(), candidates.size(), authorized.size(),
                 retrievalMillis, llmMillis);
         return new QueryResult(answer, sources,
-                new QueryDebug(requestId, candidates.size(), authorized.size(), retrievalMillis, llmMillis));
+                new QueryDebug(requestId, candidates.size(), authorized.size(), retrievalMillis, llmMillis, false));
+    }
+
+    /** Hooks for the query cache; no-ops in the base service. */
+    public void invalidateUser(String userId) {
+    }
+
+    public void invalidateAll() {
     }
 }

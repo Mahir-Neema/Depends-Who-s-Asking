@@ -55,6 +55,14 @@ export default function DebugPanel({ debug }: { debug: QueryDebug }) {
                 {debug.llmMillis}ms
               </span>
             </div>
+            {debug.cached && (
+              <div className="flex items-center gap-1.5">
+                <span className="inline-block h-2 w-2 rounded-full bg-purple" />
+                <span className="font-semibold text-purple">
+                  Cached (Redis)
+                </span>
+              </div>
+            )}
           </div>
           <p className="mt-1.5 text-[11px] text-muted/60 font-mono">
             {debug.requestId}

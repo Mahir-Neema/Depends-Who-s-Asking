@@ -16,11 +16,26 @@ export default function UploadForm({ onUploaded }: { onUploaded: () => void }) {
     if (!file) return;
     setFileName(file.name);
     setStatus("uploading");
-    setMessage("Extracting text, chunking, and embedding…");
+    setMessage("Uploading file…");
     try {
-      await api.upload(file);
-      setStatus("done");
-      setMessage("Document ingested and indexed successfully.");
+      const doc = await api.upload(file);
+      let current = doc.status;
+      const deadline = Date.now() + 60_000;
+      while (current === "PENDING" && Date.now() < deadline) {
+        setMessage("Extracting text, chunking, and embedding…");
+        await new Promise((r) => setTimeout(r, 1000));
+        current = (await api.document(doc.id)).status;
+      }
+      if (current === "READY") {
+        setStatus("done");
+        setMessage("Document ingested and indexed successfully.");
+      } else if (current === "PENDING") {
+        setStatus("done");
+        setMessage("Upload accepted. Still processing in background — refresh later.");
+      } else {
+        setStatus("error");
+        setMessage("Ingestion failed — check file format or worker logs.");
+      }
       if (input.current) input.current.value = "";
       setFileName("");
       onUploaded();
@@ -57,7 +72,7 @@ export default function UploadForm({ onUploaded }: { onUploaded: () => void }) {
               type="file"
               accept=".pdf,.txt,.md,.docx"
               className="hidden"
-              onChange={(e) => setFileName(e.currentTarget.files?.[0]?.name ?? "")}
+              onChange={(e) => setFileName(e.target.value?.split("\\").pop() ?? "")}
             />
           </label>
         </div>

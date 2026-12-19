@@ -4,6 +4,8 @@ import { api, Doc, User } from "@/lib/api";
 import Navbar from "@/components/Navbar";
 import PermissionsGrid from "@/components/PermissionsGrid";
 import UploadForm from "@/components/UploadForm";
+import TeamAccess from "@/components/TeamAccess";
+import GroupMembers from "@/components/GroupMembers";
 
 const SEED_DOCS = ["q3-financials.txt", "engineering-roadmap.txt"];
 
@@ -120,6 +122,7 @@ export default function AdminPage() {
           {/* Left column: Upload + Documents */}
           <div>
             <UploadForm onUploaded={refresh} />
+            <GroupMembers users={users} />
 
             {/* Documents */}
             <div className="mt-8">
@@ -187,6 +190,7 @@ export default function AdminPage() {
                         <div className="px-6 py-4">
                           <p className="kicker mb-1">Access Control</p>
                           <PermissionsGrid doc={doc} users={users} />
+                          <TeamAccess doc={doc} />
                         </div>
                       </div>
                     );

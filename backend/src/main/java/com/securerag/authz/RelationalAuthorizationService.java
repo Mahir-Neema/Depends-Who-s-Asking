@@ -3,10 +3,12 @@ package com.securerag.authz;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-@Service
+@Service("baseAuthorizationService")
+@ConditionalOnProperty(name = "securerag.authz.backend", havingValue = "relational", matchIfMissing = true)
 public class RelationalAuthorizationService implements AuthorizationService {
 
     private final JdbcTemplate jdbc;
